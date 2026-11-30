@@ -1,7 +1,7 @@
 // /api/chat: the only place that talks to Kimi.
 // The API key comes from the server's environment settings (KIMI_API_KEY)
 // and is never sent to the browser or stored in this project's files.
-import { SHARED_RULES, PERSONAS } from './_personas.js';
+import { SHARED_RULES, PERSONAS, NAMES, groupRules } from './_personas.js';
 
 export const config = { runtime: 'edge' };
 
@@ -10,6 +10,8 @@ const MODEL = process.env.KIMI_MODEL || 'kimi-k3.1-pro-highspeed';
 const MAX_TURNS = 16;      // messages of history kept per request
 const MAX_CHARS = 800;     // longest visitor message accepted
 const MAX_REASONING = 4000;
+const MAX_GUESTS = 3;      // guests a host can invite
+const MAX_LINES = 30;      // lines of a room conversation kept per request
 
 const json = (status, body) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -24,21 +26,63 @@ export default async function handler(req) {
   const persona = PERSONAS[body && body.room];
   if (!persona) return json(404, { error: 'No one lives in this room yet.' });
 
-  // Only accept plain user/assistant turns, trimmed to a safe size.
-  const history = (Array.isArray(body.messages) ? body.messages : [])
-    .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
-    .slice(-MAX_TURNS)
-    .map(m => {
-      const out = { role: m.role, content: m.content.slice(0, m.role === 'user' ? MAX_CHARS : 4000) };
-      if (m.role === 'assistant' && typeof m.reasoning_content === 'string' && m.reasoning_content)
-        out.reasoning_content = m.reasoning_content.slice(0, MAX_REASONING);
-      return out;
-    });
+  let system = SHARED_RULES + '\n\n' + persona;
+  let history;
+
+  if (Array.isArray(body.transcript)) {
+    // Room conversation, one or more figures. The page sends the whole
+    // transcript with a speaker on each line; we rebuild it from the point of
+    // view of the figure who is about to speak.
+    const speaker = body.room;
+    const host = PERSONAS[body.host] ? body.host : speaker;
+    const guests = (Array.isArray(body.guests) ? body.guests : [])
+      .filter(g => PERSONAS[g] && g !== host).slice(0, MAX_GUESTS);
+    const present = [host, ...guests];
+    if (!present.includes(speaker)) return json(400, { error: 'That figure is not in this room.' });
+    const group = present.length > 1;
+    if (group) system += groupRules(speaker, host, present.filter(id => id !== speaker));
+
+    const lines = body.transcript
+      .filter(t => t && typeof t.content === 'string' && t.content.trim() &&
+        (t.speaker === 'visitor' || present.includes(t.speaker)))
+      .slice(-MAX_LINES);
+    history = [];
+    for (const t of lines) {
+      if (t.speaker === speaker) {
+        const m = { role: 'assistant', content: t.content.slice(0, 4000) };
+        if (typeof t.reasoning_content === 'string' && t.reasoning_content) m.reasoning_content = t.reasoning_content.slice(0, MAX_REASONING);
+        history.push(m);
+      } else {
+        const text = t.speaker === 'visitor' ? t.content.slice(0, MAX_CHARS) : t.content.slice(0, 4000);
+        const label = group ? (t.speaker === 'visitor' ? 'Visitor: ' : (NAMES[t.speaker] || t.speaker) + ': ') : '';
+        const last = history[history.length - 1];
+        // Merge consecutive non-speaker lines into one user turn.
+        if (last && last.role === 'user') last.content += '\n\n' + label + text;
+        else history.push({ role: 'user', content: label + text });
+      }
+    }
+    if (body.mode === 'discuss') {
+      const cue = '(The visitor sits back and listens. Respond to what the others have just said, in your own voice.)';
+      const last = history[history.length - 1];
+      if (last && last.role === 'user') last.content += '\n\n' + cue; else history.push({ role: 'user', content: cue });
+    }
+  } else {
+    // Older one-to-one format: plain user/assistant turns.
+    history = (Array.isArray(body.messages) ? body.messages : [])
+      .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+      .slice(-MAX_TURNS)
+      .map(m => {
+        const out = { role: m.role, content: m.content.slice(0, m.role === 'user' ? MAX_CHARS : 4000) };
+        if (m.role === 'assistant' && typeof m.reasoning_content === 'string' && m.reasoning_content)
+          out.reasoning_content = m.reasoning_content.slice(0, MAX_REASONING);
+        return out;
+      });
+  }
   if (!history.length || history[history.length - 1].role !== 'user') return json(400, { error: 'Say something first.' });
 
   const payload = {
     model: MODEL,
-    messages: [{ role: 'system', content: SHARED_RULES + '\n\n' + persona }, ...history],
+    messages: [{ role: 'system', content: system }, ...history],
     stream: true,
     max_tokens: 1200,
   };
