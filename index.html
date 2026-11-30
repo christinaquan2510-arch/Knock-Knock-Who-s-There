@@ -145,6 +145,30 @@ button,input{font:inherit;color:inherit}
 .msg.them.wait::after{content:"";display:inline-block;width:1.6em;text-align:left;animation:dots 1.2s steps(4) infinite}
 @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
 .compose button:disabled{opacity:.5;cursor:default}
+.guests{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:10px 20px;border-bottom:1px solid var(--line)}
+.guests[hidden]{display:none}
+.guests .av{position:relative;width:34px;height:34px;flex:none}
+.guests .av img{width:34px;height:34px;border-radius:50%;object-fit:cover;border:1.5px solid var(--door);display:block}
+.guests .av.guest img{border-color:rgba(236,230,216,.45)}
+.guests .rm{position:absolute;right:-5px;top:-5px;width:17px;height:17px;border-radius:50%;border:1px solid var(--line);background:#1c1d2e;color:var(--star);font-size:11px;line-height:14px;padding:0;cursor:pointer;display:none}
+.guests .av:hover .rm,.guests .av:focus-within .rm{display:block}
+.guests .invite,.guests .discuss{background:none;border:1px dashed var(--line);border-radius:999px;padding:6px 11px;font-size:12px;cursor:pointer;color:var(--star)}
+.guests .invite:hover{border-color:var(--door);color:var(--door)}
+.guests .discuss{border:1px solid var(--door);color:var(--door);margin-left:auto}
+.guests button:disabled{opacity:.45;cursor:default}
+.picker{position:absolute;left:12px;right:12px;z-index:4;background:#0d0f1f;border:1px solid var(--line);border-radius:14px;padding:10px;max-height:min(340px,60%);display:flex;flex-direction:column;gap:8px;box-shadow:0 18px 40px rgba(0,0,0,.5)}
+.picker[hidden]{display:none}
+.picker .ph{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dust)}
+.picker input{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px}
+.picker ul{list-style:none;margin:0;padding:0;overflow:auto;min-height:0}
+.picker li button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:6px;border-radius:9px;cursor:pointer;color:var(--star);text-align:left;font-size:13px}
+.picker li button:hover,.picker li button:focus-visible{background:rgba(255,255,255,.07)}
+.picker li img{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none}
+.picker li small{display:block;color:var(--dust);font-size:11px;margin-top:1px}
+.picker .none{color:var(--dust);font-size:12.5px;padding:6px}
+.msg .who{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--door);margin-bottom:5px;white-space:normal}
+.msg .who img{width:22px;height:22px;border-radius:50%;object-fit:cover}
+
 .ask-lab{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dust)}
 .chips{display:flex;flex-direction:column;gap:8px}
 .chip{text-align:left;background:none;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:13px;cursor:pointer;line-height:1.4}
@@ -233,6 +257,12 @@ button,input{font:inherit;color:inherit}
       <p class="line" id="rLine"></p>
       <button class="toggle" id="toggle">Hide</button>
     </header>
+    <div class="guests" id="guests" hidden></div>
+    <div class="picker" id="picker" hidden>
+      <div class="ph">Invite someone into this room</div>
+      <input id="pickSearch" placeholder="Search for a figure" autocomplete="off" aria-label="Search for a figure to invite">
+      <ul id="pickList"></ul>
+    </div>
     <div class="chat" id="chat"></div>
     <form class="compose" id="compose">
       <input id="msg" placeholder="Ask a question" autocomplete="off" aria-label="Your question">
@@ -650,7 +680,7 @@ function buildRoom(id){
   const real=DATA.rooms.find(x=>x.id===id), plan=PLANNED.find(p=>p.id===id);
   const r=real||plan; if(!r){go('home');return;} current=r; const e=eraOf(r.era);
   $('#scene').hidden=!real; $('#dragHint').hidden=!real; $('#building').hidden=!!real;
-  fillPanel(r,e,!real); convo={room:id,msgs:[]};
+  fillPanel(r,e,!real); party={host:id,guests:[],lines:[]}; closePicker(); renderGuests();
   if(real){
     const bg=$('#roomBg'); bg.style.backgroundImage=`url(${interior(id)})`; bg.style.transform='';
     // Animated rooms: a video over the still (the still shows until the video can play).
@@ -673,24 +703,65 @@ function buildRoom(id){
   $('#nextRoom').onclick=()=>go('room-'+list[(i+1)%list.length].id);
 }
 // ---- Live conversation (talks to /api/chat, which calls Kimi on the server) ----
-var convo={room:null,msgs:[]}, talking=false;
-async function askFigure(text){
-  const v=(text||'').trim(); if(!v||talking||!current) return;
-  const real=DATA.rooms.some(x=>x.id===current.id);
-  const c=$('#chat'); const scroll=()=>{c.scrollTop=c.scrollHeight;};
-  c.insertAdjacentHTML('beforeend',`<div class="msg me">${esc(v)}</div>`); $('#msg').value=''; scroll();
-  if(!real){c.insertAdjacentHTML('beforeend',`<div class="msg sys">No one is home yet.</div>`);scroll();return;}
-  if(convo.room!==current.id) convo={room:current.id,msgs:[]};
-  convo.msgs.push({role:'user',content:v});
-  const out=document.createElement('div'); out.className='msg them wait'; c.appendChild(out); scroll();
-  talking=true; $('#compose button').disabled=true;
+// The room's figure is the host. Up to three guests can be invited in; each
+// question goes to everyone present, one after another, and each figure sees
+// what the others said. "Let them discuss" gives everyone one more turn.
+const face=id=>`rooms/${id}_face.webp`;
+const MAX_GUESTS=3;
+var party={host:null,guests:[],lines:[]}, talking=false;
+const nameOf=id=>(DATA.rooms.find(x=>x.id===id)||{name:id}).name;
+const isReal=id=>DATA.rooms.some(x=>x.id===id);
+function avatar(id,size){const im=document.createElement('img');im.src=face(id);im.alt='';im.onerror=()=>{im.onerror=null;im.src=img(id);};if(size){im.width=size;im.height=size;}return im;}
+function sysMsg(t,err){const c=$('#chat');c.insertAdjacentHTML('beforeend',`<div class="msg sys${err?' err':''}">${esc(t)}</div>`);c.scrollTop=c.scrollHeight;}
+function renderGuests(){
+  const g=$('#guests');
+  if(!current||!isReal(current.id)){g.hidden=true;g.innerHTML='';return;}
+  g.hidden=false; g.innerHTML='';
+  [party.host,...party.guests].forEach((id,i)=>{
+    const s=document.createElement('span'); s.className='av'+(i?' guest':''); s.title=nameOf(id)+(i?' (guest)':' (host)');
+    s.appendChild(avatar(id,34));
+    if(i){const x=document.createElement('button');x.type='button';x.className='rm';x.textContent='×';x.setAttribute('aria-label','Ask '+nameOf(id)+' to leave');
+      x.onclick=()=>{if(talking)return;party.guests=party.guests.filter(q=>q!==id);sysMsg(nameOf(id)+' has left the room.');renderGuests();};s.appendChild(x);}
+    g.appendChild(s);
+  });
+  if(party.guests.length<MAX_GUESTS){const b=document.createElement('button');b.type='button';b.className='invite';b.textContent='+ Invite';b.disabled=talking;b.onclick=openPicker;g.appendChild(b);}
+  if(party.guests.length&&party.lines.some(l=>l.speaker!=='visitor')){const d=document.createElement('button');d.type='button';d.className='discuss';d.textContent='Let them discuss';d.disabled=talking;d.onclick=discuss;g.appendChild(d);}
+}
+function fillPicker(){
+  const q=$('#pickSearch').value.trim().toLowerCase(), here=[party.host,...party.guests];
+  const list=DATA.rooms.filter(r=>!here.includes(r.id)&&(!q||(r.name+' '+(r.zh||'')).toLowerCase().includes(q)));
+  $('#pickList').innerHTML=list.length?'':'<li class="none">No one by that name has a room yet.</li>';
+  for(const r of list){
+    const li=document.createElement('li'), b=document.createElement('button'); b.type='button';
+    b.appendChild(avatar(r.id,32));
+    const t=document.createElement('span'); t.innerHTML=`${esc(r.name)} ${esc(r.zh||'')}<small>${esc(eraOf(r.era).name)} · ${esc(r.years)}</small>`; b.appendChild(t);
+    b.onclick=()=>{party.guests.push(r.id);closePicker();sysMsg(`${r.name} has joined the room.`);renderGuests();$('#msg').focus();};
+    li.appendChild(b); $('#pickList').appendChild(li);
+  }
+}
+function openPicker(){
+  if(talking)return; const p=$('#picker'), g=$('#guests');
+  p.style.top=(g.offsetTop+g.offsetHeight+6)+'px'; p.hidden=false; $('#pickSearch').value=''; fillPicker(); $('#pickSearch').focus();
+}
+function closePicker(){const p=$('#picker'); if(p) p.hidden=true;}
+$('#pickSearch').addEventListener('input',fillPicker);
+$('#pickSearch').addEventListener('keydown',e=>{if(e.key==='Escape')closePicker();});
+document.addEventListener('pointerdown',e=>{const p=$('#picker');if(!p.hidden&&!p.contains(e.target)&&!e.target.closest('.invite'))closePicker();});
+
+function setBusy(on){talking=on;$('#compose button').disabled=on;renderGuests();}
+// One figure speaks. Returns false if the call failed.
+async function speak(id,mode){
+  const c=$('#chat'), scroll=()=>{c.scrollTop=c.scrollHeight;}, group=party.guests.length>0;
+  const out=document.createElement('div'); out.className='msg them wait';
+  if(group){const w=document.createElement('div');w.className='who';w.appendChild(avatar(id,22));w.appendChild(document.createTextNode(nameOf(id)));out.appendChild(w);}
+  const tx=document.createElement('div'); out.appendChild(tx); c.appendChild(out); scroll();
   let reply='', thinking='', failed='';
   try{
-    const res=await fetch('api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room:current.id,messages:convo.msgs})});
+    const res=await fetch('api/chat',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({room:id,host:party.host,guests:party.guests,transcript:party.lines.slice(-30),mode})});
     const type=res.headers.get('content-type')||'';
     if(!res.ok||!type.includes('ndjson')){
-      let msg='';
-      if(type.includes('json')){try{msg=(await res.json()).error||'';}catch{}}
+      let msg=''; if(type.includes('json')){try{msg=(await res.json()).error||'';}catch{}}
       failed=msg||'The conversation only works on the deployed version of the site.';
     } else {
       const rd=res.body.getReader(), dec=new TextDecoder(); let buf='';
@@ -698,14 +769,33 @@ async function askFigure(text){
         let i; while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i); buf=buf.slice(i+1); if(!line.trim())continue;
           let o; try{o=JSON.parse(line);}catch{continue;}
           if(o.r) thinking+=o.r;
-          if(o.c){reply+=o.c; out.classList.remove('wait'); out.textContent=reply; scroll();}
+          if(o.c){reply+=o.c; out.classList.remove('wait'); tx.textContent=reply; scroll();}
           if(o.e) failed=o.e;}}
     }
   }catch(err){ failed='The conversation only works on the deployed version of the site.'; }
-  if(reply){ const m={role:'assistant',content:reply}; if(thinking) m.reasoning_content=thinking; convo.msgs.push(m); }
-  else { convo.msgs.pop(); out.remove(); }
-  if(failed){ c.insertAdjacentHTML('beforeend',`<div class="msg sys err">${esc(failed)}</div>`); }
-  talking=false; $('#compose button').disabled=false; scroll();
+  if(reply){const l={speaker:id,content:reply}; if(thinking) l.reasoning_content=thinking; party.lines.push(l);}
+  else out.remove();
+  if(failed){sysMsg(failed,true);return false;}
+  return !!reply;
+}
+async function askFigure(text){
+  const v=(text||'').trim(); if(!v||talking||!current) return;
+  closePicker();
+  const c=$('#chat');
+  c.insertAdjacentHTML('beforeend',`<div class="msg me">${esc(v)}</div>`); $('#msg').value=''; c.scrollTop=c.scrollHeight;
+  if(!isReal(current.id)){sysMsg('No one is home yet.');return;}
+  party.lines.push({speaker:'visitor',content:v});
+  setBusy(true);
+  let any=false;
+  for(const id of [party.host,...party.guests]){const ok=await speak(id,'ask'); if(!ok) break; any=true;}
+  if(!any) party.lines.pop();
+  setBusy(false);
+}
+async function discuss(){
+  if(talking||!party.guests.length) return;
+  closePicker(); setBusy(true);
+  for(const id of [party.host,...party.guests]){if(!(await speak(id,'discuss'))) break;}
+  setBusy(false);
 }
 $('#compose').addEventListener('submit',e=>{e.preventDefault();askFigure($('#msg').value);});
 $('#toggle').onclick=()=>{const p=$('#panel');p.classList.toggle('min');$('#toggle').textContent=p.classList.contains('min')?'Show':'Hide';};

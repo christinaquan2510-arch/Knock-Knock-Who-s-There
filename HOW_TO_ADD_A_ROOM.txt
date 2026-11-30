@@ -61,3 +61,8 @@ Chat character for a new room
   in rooms.json. Copy an existing entry and describe: who they are, the room,
   their personality and voice, what they love to talk about, and any facts that
   are disputed or often told wrongly. Without an entry, the room can't chat.
+
+Profile picture (for inviting figures into each other's rooms)
+- Add rooms/<id>_face.webp: a square crop of the figure's face, about 200x200.
+  If it's missing, the room's exterior picture is used instead.
+- Add the figure's display name to NAMES at the bottom of api/_personas.js.
