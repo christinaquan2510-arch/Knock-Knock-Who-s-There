@@ -1,0 +1,63 @@
+Knock Knock, Who's There? - how to add or update a room
+=======================================================
+
+Note: open the site from its web link (or after uploading it to a host such as
+Netlify Drop). Double-clicking index.html inside the zip will not load the rooms.
+
+The whole site reads its rooms from ONE file: rooms.json.
+You never need to touch index.html to add a room.
+
+1. Prepare two images for the room
+   - rooms/<id>_exterior.webp : the floating isometric room with NO background
+     (transparent). Ask Claude to cut out the background if yours is on black/stars.
+   - rooms/<id>_interior.webp : the 16:9 doorway view from inside the room.
+   <id> is a short lowercase name with no spaces, e.g. confucius, chaplin, polarbear.
+
+2. Add one entry to the "rooms" list in rooms.json, e.g.
+   {"id": "confucius", "name": "Confucius", "zh": "孔子", "era": "ancient",
+    "years": "551 – 479 BCE",
+    "line": "One sentence describing the room.",
+    "ask": ["A question visitors might ask", "Another question"]}
+   "era" must be one of: ancient, song, renaissance, revolution, modern, beyond.
+
+3. If the figure was listed as "coming soon" under "planned", delete that line
+   from "planned" so it doesn't appear twice.
+
+4. Send the updated files to Christina (or to Claude) to republish the site.
+
+Optional: add or replace your Explore room cover
+------------------------------------------------
+1. Put a transparent PNG or WebP image in the rooms folder. Give it a unique
+   filename, such as terracotta_cover.png.
+2. In rooms.json, find your room in the "rooms" list and add or update its
+   "cover" field. For example, add this line after the room's "id" line:
+   "cover": "rooms/terracotta_cover.png",
+3. Open the site over HTTP or in VS Code Live Server and look for your room in
+   Explore. The cover appears before Knock. If the field is omitted or the
+   image cannot load, the room uses the sealed stone cube.
+
+PNG is fine to send. When the files are merged, covers are shrunk and saved as
+.webp so the site stays fast (rooms.json is updated to match).
+
+To replace a cover later, add the new image and update its path in rooms.json.
+Keep the existing exterior and interior images. No index.html edits are needed.
+
+Knocking reveals the room's isometric view (<id>_exterior.webp), then Enter
+opens the interior. Keep both files when adding a cover.
+
+Optional: animated interior
+---------------------------
+Send your animation (GIF, animated WebP or MP4) to Christina. It is turned into a
+smooth, seamlessly looping video (rooms/<id>_interior.mp4 + .webm) and the room
+gets an "animated" field in rooms.json, e.g.
+   "animated": "rooms/hitchcock_interior.mp4",
+The still interior image stays as the backup and shows while the video loads.
+Static-camera clips loop. Clips where the camera moves play once as an entrance
+shot and hold on the last frame (rooms.json: "loop": false).
+Best results: export at 1280x720 or larger, static camera, gentle motion.
+
+Chat character for a new room
+- Each room's character prompt lives in api/_personas.js, under the same id as
+  in rooms.json. Copy an existing entry and describe: who they are, the room,
+  their personality and voice, what they love to talk about, and any facts that
+  are disputed or often told wrongly. Without an entry, the room can't chat.

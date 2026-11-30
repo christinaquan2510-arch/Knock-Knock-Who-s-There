@@ -1,0 +1,58 @@
+KNOCK KNOCK, WHO'S THERE? - PUTTING THE SITE ONLINE WITH KIMI CHAT
+===================================================================
+
+How the chat works
+- The page sends the visitor's message and the room id to /api/chat.
+- /api/chat (in the api folder) adds that character's prompt and asks Kimi.
+- The Kimi API key is stored ONLY in Vercel's settings. Never paste it into
+  index.html, rooms.json, a chat message or this zip.
+- The character prompts are in api/_personas.js (one per room).
+
+What you need: a Kimi API key, a GitHub account and a Vercel account. All free
+to sign up; Kimi charges a little per message.
+
+1. GET A KIMI API KEY
+   - Go to platform.moonshot.cn, sign up and top up a small amount (the chat
+     costs very little per message; set a low balance so it can't run away).
+   - Create an API key and copy it somewhere safe. You will paste it in step 3.
+   - If you use the international site (platform.kimi.ai) instead, also add the
+     setting KIMI_BASE_URL in step 3, with the API base URL shown in its docs.
+
+2. PUT THE FILES ON GITHUB
+   - github.com -> New repository -> any name (e.g. knock-knock), Private is fine
+     -> Create.
+   - Click "uploading an existing file". Unzip knock_knock_site, open the folder,
+     select EVERYTHING inside it (index.html, rooms.json, the api folder, the rooms
+     folder, the .txt files) and drag it into the page. -> Commit changes.
+   - Check the repository shows index.html at the top level, next to api/ and rooms/.
+
+3. DEPLOY ON VERCEL
+   - vercel.com -> sign up with GitHub -> Add New... -> Project -> Import your repo.
+   - Framework Preset: Other. Leave build settings empty.
+   - Open "Environment Variables" and add:
+        Name:  KIMI_API_KEY      Value: (your key)
+   - Click Deploy. You get a link like knock-knock.vercel.app. That's the site.
+
+4. CHECK IT
+   - Open a room and ask a question. If you see:
+     "KIMI_API_KEY is missing"  -> add the variable, then Deployments -> Redeploy.
+     "The Kimi API key was rejected" -> the key was pasted wrongly.
+     "Kimi could not answer" -> in Vercel, Logs shows the reason. If it says the
+       model is not found, add the variable KIMI_MODEL with a model name from
+       Kimi's docs (default: kimi-k3.1-pro-highspeed), then Redeploy.
+     "Too many visitors / balance" -> top up the Kimi account.
+
+5. UPDATING LATER
+   - Upload the changed files to the same GitHub repo (same "Add file -> Upload
+     files" page). Vercel redeploys by itself within a minute.
+
+Optional settings (Vercel -> Settings -> Environment Variables)
+   KIMI_MODEL              which Kimi model to use (default kimi-k3.1-pro-highspeed)
+   KIMI_REASONING_EFFORT   low / high / max, for kimi-k3 models (default low = faster)
+   KIMI_BASE_URL           default https://api.moonshot.cn/v1
+
+Notes
+- *.vercel.app links are often unreachable from mainland China without a VPN.
+  They work in Hong Kong. A custom domain fixes this if you need it.
+- The Claude preview link shows the site but can't chat; that only works on
+  the deployed site.

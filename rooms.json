@@ -1,0 +1,431 @@
+{
+  "eras": [
+    {
+      "id": "ancient",
+      "name": "Ancient Worlds",
+      "span": "c. 1300 BCE – 400 CE",
+      "gateway": "ramesses"
+    },
+    {
+      "id": "song",
+      "name": "Chinese Dynasties",
+      "span": "c. 1046 BCE – 1912",
+      "gateway": "sushi"
+    },
+    {
+      "id": "renaissance",
+      "name": "The Renaissance",
+      "span": "c. 1400 – 1600",
+      "gateway": "leonardo"
+    },
+    {
+      "id": "revolution",
+      "name": "Revolution & Romanticism",
+      "span": "c. 1750 – 1850",
+      "gateway": "beethoven"
+    },
+    {
+      "id": "modern",
+      "name": "The Modern Century",
+      "span": "1900 – 2000",
+      "gateway": "einstein"
+    },
+    {
+      "id": "beyond",
+      "name": "Beyond Human Time",
+      "span": "Deep time · imagined worlds",
+      "gateway": "dinosaur"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "ramesses",
+      "cover": "rooms/ramesses_cover.webp",
+      "name": "Ramesses II",
+      "zh": "拉美西斯二世",
+      "era": "ancient",
+      "years": "c. 1303 – 1213 BCE",
+      "line": "A throne hall of painted columns, where the Nile and an obelisk wait beyond the doorway.",
+      "ask": [
+        "Why do your statues never show you old?",
+        "Why build so many monuments?"
+      ],
+      "animated": "rooms/ramesses_interior.mp4"
+    },
+    {
+      "id": "confucius",
+      "cover": "rooms/confucius_cover.webp",
+      "animated": "rooms/confucius_interior.mp4",
+      "name": "Confucius",
+      "zh": "孔子",
+      "era": "song",
+      "years": "551 – 479 BCE",
+      "line": "A teacher's hall hung with 仁 and 學而時習之, where a student sits listening and the bamboo sways outside.",
+      "ask": [
+        "What does 仁 actually mean in everyday life?",
+        "How should someone today choose what to learn?"
+      ]
+    },
+    {
+      "id": "terracotta",
+      "cover": "rooms/terracotta_cover.webp",
+      "animated": "rooms/terracotta_interior.mp4",
+      "name": "The Terracotta Warriors",
+      "zh": "兵马俑",
+      "era": "song",
+      "years": "c. 210 BCE",
+      "line": "A potters' workshop of clay heads, crossbows and kilns, where an army is still being made.",
+      "ask": [
+        "Who made you, and whom were you made to guard?",
+        "Why does every face look different?"
+      ]
+    },
+    {
+      "id": "sushi",
+      "cover": "rooms/sushi_cover.webp",
+      "name": "Su Shi",
+      "zh": "苏轼",
+      "era": "song",
+      "years": "1037 – 1101",
+      "line": "The Snow Hall in exile at Huangzhou: snow painted on the walls, tea in hand, Dongpo pork on the table.",
+      "ask": [
+        "How did you stay cheerful in exile?",
+        "Why paint snow on the walls of your hall?"
+      ],
+      "animated": "rooms/sushi_interior.mp4"
+    },
+    {
+      "id": "liqingzhao",
+      "cover": "rooms/liqingzhao_cover.webp",
+      "name": "Li Qingzhao",
+      "zh": "李清照",
+      "era": "song",
+      "years": "1084 – c. 1155",
+      "line": "A study of chrysanthemums, a guqin and a shelf of bronzes collected with her husband.",
+      "ask": [
+        "What became of your collection of bronzes?",
+        "What does 人比黄花瘦 mean to you?"
+      ],
+      "animated": "rooms/liqingzhao_interior.mp4"
+    },
+    {
+      "id": "leonardo",
+      "name": "Leonardo da Vinci",
+      "zh": "达·芬奇",
+      "era": "renaissance",
+      "years": "1452 – 1519",
+      "line": "A candlelit court workshop of mirror-writing, anatomy, flying machines and one painting made twice.",
+      "ask": [
+        "Why are there two versions of the angel painting?",
+        "Why do you write backwards?"
+      ],
+      "animated": "rooms/leonardo_interior.mp4",
+      "cover": "rooms/leonardo_cover.webp"
+    },
+    {
+      "id": "beethoven",
+      "name": "Ludwig van Beethoven",
+      "zh": "贝多芬",
+      "era": "revolution",
+      "years": "1770 – 1827",
+      "line": "Vienna after a storm: manuscripts everywhere, an ear trumpet, sixty counted coffee beans.",
+      "ask": [
+        "What is the letter in your drawer?",
+        "How do you compose when you can no longer hear?"
+      ],
+      "animated": "rooms/beethoven_interior.mp4"
+    },
+    {
+      "id": "duchamp",
+      "name": "Marcel Duchamp",
+      "zh": "杜尚",
+      "era": "modern",
+      "years": "1887 – 1968",
+      "line": "A sparse New York studio, a chessboard, and a door you can only look through.",
+      "ask": [
+        "What is behind the door with the peepholes?",
+        "Why give up painting for chess?"
+      ],
+      "animated": "rooms/duchamp_interior.mp4",
+      "cover": "rooms/duchamp_cover.webp"
+    },
+    {
+      "id": "einstein",
+      "name": "Albert Einstein",
+      "zh": "爱因斯坦",
+      "era": "modern",
+      "years": "1879 – 1955",
+      "line": "A Princeton study of letters from strangers, a violin, and a floor that gently bends.",
+      "ask": [
+        "What did you see when you imagined riding a beam of light?",
+        "Why the violin?"
+      ],
+      "animated": "rooms/einstein_interior.mp4",
+      "loop": false,
+      "cover": "rooms/einstein_cover.webp"
+    },
+    {
+      "id": "hitchcock",
+      "cover": "rooms/hitchcock_cover.webp",
+      "animated": "rooms/hitchcock_interior.mp4",
+      "name": "Alfred Hitchcock",
+      "zh": "希区柯克",
+      "era": "modern",
+      "years": "1899 – 1980",
+      "line": "A studio of storyboards, film reels, a miniature apartment block and a watching crow.",
+      "ask": [
+        "Why do you appear in your own films?",
+        "What frightens an audience most?"
+      ]
+    },
+    {
+      "id": "luxun",
+      "cover": "rooms/luxun_cover.webp",
+      "animated": "rooms/luxun_interior.mp4",
+      "name": "Lu Xun",
+      "zh": "鲁迅",
+      "era": "modern",
+      "years": "1881 – 1936",
+      "line": "A plain room with a rattan chair, a single bed and a lamp lit for writing late.",
+      "ask": [
+        "Why did you leave medicine for writing?",
+        "What do you want young readers to wake up to?"
+      ]
+    },
+    {
+      "id": "kusama",
+      "cover": "rooms/kusama_cover.webp",
+      "animated": "rooms/kusama_interior.mp4",
+      "name": "Yayoi Kusama",
+      "zh": "草间弥生",
+      "era": "modern",
+      "years": "1929 – 2026",
+      "line": "A studio where the dots have spread from the canvas onto every wall and the floor.",
+      "ask": [
+        "Why dots?",
+        "What does infinity look like to you?"
+      ]
+    },
+    {
+      "id": "dinosaur",
+      "animated": "rooms/dinosaur_interior.mp4",
+      "name": "The Dinosaur",
+      "zh": "恐龙",
+      "era": "beyond",
+      "years": "c. 68 million years ago",
+      "line": "A field hut at the edge of a Cretaceous forest, with fossil sketches pinned up and a T. rex just beyond the rail.",
+      "ask": [
+        "What did the world sound like before us?",
+        "Did you ever see the asteroid coming?"
+      ]
+    },
+    {
+      "id": "polarbear",
+      "animated": "rooms/polarbear_interior.mp4",
+      "name": "The Polar Bear",
+      "zh": "北极熊",
+      "era": "beyond",
+      "years": "Arctic · today",
+      "line": "An ice cave lit by the aurora, where a bear sits over its catch and the sea ice stretches out past the arch.",
+      "ask": [
+        "What has changed on the ice in your lifetime?",
+        "How do you find food when the ice is gone?"
+      ]
+    },
+    {
+      "id": "alien",
+      "animated": "rooms/alien_interior.mp4",
+      "name": "The Alien",
+      "zh": "外星人",
+      "era": "beyond",
+      "years": "Somewhere out there",
+      "line": "A ship's lab with a DNA scan glowing on the wall and a saucer drifting past the porthole.",
+      "ask": [
+        "What do humans look like from where you are?",
+        "Why haven't you said hello yet?"
+      ]
+    },
+    {
+      "id": "witch",
+      "animated": "rooms/witch_interior.mp4",
+      "name": "The Witch",
+      "zh": "女巫",
+      "era": "beyond",
+      "years": "Folklore · every age",
+      "line": "A tower room of candles, drying herbs and a bubbling cauldron, with a black cat keeping watch.",
+      "ask": [
+        "What were witches really accused of?",
+        "What's brewing in the cauldron tonight?"
+      ]
+    }
+  ],
+  "planned": {
+    "ancient": [
+      [
+        "Laozi",
+        "老子"
+      ],
+      [
+        "Zhuangzi",
+        "庄子"
+      ],
+      [
+        "Sun Tzu",
+        "孙子"
+      ],
+      [
+        "Sima Qian",
+        "司马迁"
+      ],
+      [
+        "Socrates"
+      ],
+      [
+        "Plato"
+      ],
+      [
+        "Hypatia"
+      ],
+      [
+        "Cleopatra"
+      ]
+    ],
+    "song": [
+      [
+        "Wang Anshi",
+        "王安石"
+      ],
+      [
+        "Ouyang Xiu",
+        "欧阳修"
+      ],
+      [
+        "Shen Kuo",
+        "沈括"
+      ],
+      [
+        "Emperor Huizong",
+        "宋徽宗"
+      ],
+      [
+        "Mi Fu",
+        "米芾"
+      ],
+      [
+        "Xin Qiji",
+        "辛弃疾"
+      ],
+      [
+        "Yue Fei",
+        "岳飞"
+      ],
+      [
+        "Zhu Xi",
+        "朱熹"
+      ]
+    ],
+    "renaissance": [
+      [
+        "Michelangelo"
+      ],
+      [
+        "Raphael"
+      ],
+      [
+        "Albrecht Dürer"
+      ],
+      [
+        "Niccolò Machiavelli"
+      ],
+      [
+        "Nicolaus Copernicus"
+      ],
+      [
+        "Erasmus"
+      ],
+      [
+        "Isabella d'Este"
+      ],
+      [
+        "William Shakespeare"
+      ]
+    ],
+    "revolution": [
+      [
+        "Wolfgang Amadeus Mozart"
+      ],
+      [
+        "Johann Wolfgang von Goethe"
+      ],
+      [
+        "Jane Austen"
+      ],
+      [
+        "Mary Wollstonecraft"
+      ],
+      [
+        "Mary Shelley"
+      ],
+      [
+        "Ada Lovelace"
+      ],
+      [
+        "Frédéric Chopin"
+      ],
+      [
+        "Cao Xueqin",
+        "曹雪芹"
+      ]
+    ],
+    "modern": [
+      [
+        "Charlie Chaplin",
+        "卓别林"
+      ],
+      [
+        "Virginia Woolf"
+      ],
+      [
+        "Marie Curie"
+      ],
+      [
+        "Zhang Ailing",
+        "张爱玲"
+      ],
+      [
+        "Lin Huiyin",
+        "林徽因"
+      ],
+      [
+        "Mei Lanfang",
+        "梅兰芳"
+      ],
+      [
+        "Simone de Beauvoir"
+      ],
+      [
+        "Akira Kurosawa"
+      ],
+      [
+        "Frida Kahlo"
+      ]
+    ],
+    "beyond": [
+      [
+        "Lucy, our ancestor"
+      ],
+      [
+        "The Woolly Mammoth"
+      ],
+      [
+        "The Blue Whale"
+      ],
+      [
+        "The Bristlecone Pine"
+      ],
+      [
+        "The Coral Reef"
+      ]
+    ]
+  }
+}

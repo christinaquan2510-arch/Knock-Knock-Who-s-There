@@ -1,0 +1,753 @@
+<meta charset="utf-8">
+<title>Knock Knock, Who's There?</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Manrope:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one full-screen stage; three views (home ring, era fly-through, room) over a shared starfield. Every room is a sealed stone cube until you knock. Single dark design, deliberate. */
+:root{
+  --void:#06070d;          /* deep space */
+  --ink:#0d1020;           /* panel ground */
+  --line:#262b44;          /* hairlines */
+  --dust:#8d92ad;          /* secondary text */
+  --star:#ece6d8;          /* primary text, warm starlight */
+  --door:#e8ad5c;          /* candle light from an open door: the one accent */
+  --door-soft:rgba(232,173,92,.16);
+  --display:"Cormorant Garamond", "Iowan Old Style", Georgia, serif;
+  --body:"Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--void);color:var(--star);font-family:var(--body);overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--door);outline-offset:3px;border-radius:4px}
+#sky{position:fixed;inset:0;width:100%;height:100%;display:block}
+.view{position:fixed;inset:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+
+/* Top bar */
+.bar{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;gap:12px;
+  padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:10px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  background:linear-gradient(var(--void),rgba(6,7,13,0))}
+.mark{font-family:var(--display);font-size:20px;font-weight:600;letter-spacing:.01em;background:none;border:0;cursor:pointer;padding:4px 0;white-space:nowrap}
+.mark i{color:var(--door);font-style:italic}
+.crumb{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dust);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.crumb button{background:none;border:0;color:var(--dust);cursor:pointer;letter-spacing:inherit;text-transform:inherit;padding:0}
+.crumb button:hover{color:var(--star)}
+.search{margin-left:auto;position:relative;flex:0 1 300px;min-width:0}
+.search input{width:100%;background:rgba(13,16,32,.8);border:1px solid var(--line);border-radius:999px;padding:9px 14px 9px 34px;font-size:13px}
+.search input::placeholder{color:var(--dust)}
+.search svg{position:absolute;left:12px;top:50%;translate:0 -50%;width:14px;height:14px;stroke:var(--dust)}
+.results{position:absolute;top:calc(100% + 6px);right:0;left:0;background:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px;max-height:60vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.results button{display:flex;width:100%;gap:10px;align-items:baseline;text-align:left;background:none;border:0;border-radius:8px;padding:8px 10px;cursor:pointer}
+.results button:hover,.results button:focus-visible{background:rgba(255,255,255,.05)}
+.results .nm{font-weight:600;font-size:14px}
+.results .meta{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--dust);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.results .none{padding:10px;color:var(--dust);font-size:13px}
+
+/* Sealed stone cube */
+.cube{display:block;width:100%;aspect-ratio:4/3.2;position:relative}
+.cube svg,.cube img{pointer-events:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 18px 30px rgba(0,0,0,.7));transition:opacity .7s ease, transform .7s ease}
+.cube .door-light{transition:opacity .5s}
+.cube .reveal{opacity:0;transform:scale(.96)}
+.revealed .cube .sealed{opacity:0;transition:opacity .35s ease .6s}
+.revealed .cube .reveal{opacity:1;transform:none}
+.knocking .cube{animation:knock .95s}
+.knocking .door-light,.revealed .door-light{opacity:1!important}
+@keyframes knock{0%,100%{translate:0 0}8%{translate:-3px 0}16%{translate:2px 0}24%{translate:0 0}38%{translate:-3px 0}46%{translate:2px 0}54%{translate:0 0}68%{translate:-3px 0}76%{translate:2px 0}84%{translate:0 0}}
+
+/* HOME */
+#home .ring{position:absolute;inset:0}
+.question{position:absolute;left:50%;top:50%;translate:-50% -50%;text-align:center;width:min(600px,62vw);pointer-events:none;z-index:2}
+.question h1{font-family:var(--display);font-weight:500;font-size:clamp(26px,min(4.6vw,6vh),64px);line-height:1.02;letter-spacing:-.01em;margin:0;text-wrap:balance}
+.question h1 em{color:var(--door);font-style:italic}
+.question p{margin:16px 0 0;color:var(--dust);font-size:15px}
+.gate{position:absolute;translate:-50% -50%;width:var(--gw,200px);background:none;border:0;cursor:pointer;padding:0;text-align:center;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.gate .bob{display:block;animation:bob 7s ease-in-out infinite}
+.gate:hover,.gate:focus-visible{transform:scale(1.06)}
+.gate:hover .door-light,.gate:focus-visible .door-light{opacity:.8}
+.gate .lab{display:block;margin-top:2px;font-family:var(--display);font-size:20px;font-weight:600;line-height:1.1}
+.gate .sub{display:block;margin-top:4px;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dust);line-height:1.6}
+.gate .sub b{color:var(--door);font-weight:500}
+@keyframes bob{0%,100%{translate:0 0}50%{translate:0 -7px}}
+.foot{position:fixed;left:0;right:0;bottom:0;z-index:5;text-align:center;font-size:11px;color:var(--dust);
+  padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* ERA fly-through */
+#era .stage{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab}
+#era .stage.dragging{cursor:grabbing}
+#era .world{position:absolute;inset:0;isolation:isolate;pointer-events:none}
+#era .node{position:absolute;top:0;left:0;display:grid;justify-items:center;width:clamp(145px,26vw,330px);
+  padding:0;border:0;background:none;color:var(--star);cursor:pointer;transform-origin:center;pointer-events:none}
+#era .node[hidden]{display:none}
+#era .node.live{pointer-events:auto}
+#era .node .lab{font-family:var(--display);font-size:clamp(20px,2.2vw,28px);font-weight:600;
+  text-shadow:0 2px 12px #06070d;line-height:1.15}
+#era .node .zh{font-family:var(--body);font-size:.58em;margin-left:6px;font-weight:500}
+#era .node:hover .lab,#era .node:focus-visible .lab{color:var(--door)}
+#era .node .action{margin-top:6px}
+#era .node:not(.live) .action{visibility:hidden}
+#era .node .cover{opacity:0}
+#era .node.cover-loaded:not(.ready) .cover{opacity:1}
+#era .node.cover-loaded:not(.ready) .sealed{opacity:0}
+/* Knock reveal: the isometric room fades in over the closed door, then the door fades away */
+#era .node .reveal{opacity:0;transform:scale(.96)}
+#era .node.ready .reveal{opacity:1;transform:none}
+#era .node.ready .sealed,#era .node.ready .cover{opacity:0;transition:opacity .35s ease .6s}
+#era .node.knocking .door-light,#era .node.ready .door-light{opacity:1}
+.era-head{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 64px);text-align:center;pointer-events:none;z-index:3;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.era-head h2{font-family:var(--display);font-weight:500;font-size:clamp(28px,3.6vw,44px);margin:0;line-height:1.05}
+.era-head p{margin:6px 0 0;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dust)}
+.era-head p b{color:var(--door);font-weight:500}
+.era-back{position:absolute;z-index:4;left:max(16px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 64px)}
+.era-back:hover{background:rgba(29,33,56,.88)}
+.controls{position:absolute;z-index:4;left:50%;translate:-50% 0;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);display:flex;gap:10px;align-items:center}
+.btn{background:rgba(13,16,32,.85);border:1px solid var(--line);border-radius:999px;padding:10px 18px;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;gap:8px;align-items:center;white-space:nowrap;user-select:none;-webkit-user-select:none}
+.btn:hover{border-color:var(--dust)}
+.btn.primary{background:var(--door);color:#1b1206;border-color:var(--door)}
+.btn.sm{padding:8px 16px;font-size:12.5px}
+.btn.ghost{background:rgba(13,16,32,.6)}
+.depth{font-family:var(--mono);font-size:11px;color:var(--dust);letter-spacing:.1em;min-width:120px;text-align:center}
+.hint{position:absolute;z-index:3;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);text-align:center;font-size:12px;color:var(--dust);pointer-events:none}
+#fwdBtn,#backBtn{touch-action:none}
+
+/* ROOM */
+#room .scene{position:absolute;inset:0;overflow:hidden;background:#000;cursor:grab;touch-action:none}
+#room .scene.drag{cursor:grabbing}
+#room .bg{position:absolute;inset:-7%;background-size:cover;background-position:center;transition:transform .25s ease-out;will-change:transform}
+#room .bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s}
+#room .bg video.on{opacity:1}
+#room .flicker{position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 55% at 60% 55%,rgba(255,170,80,.10),transparent 70%);mix-blend-mode:screen;animation:flick 3.2s infinite steps(1)}
+#room .vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 55% 50%,transparent 55%,rgba(0,0,0,.65))}
+@keyframes flick{0%{opacity:.9}12%{opacity:.6}20%{opacity:1}43%{opacity:.75}61%{opacity:.95}78%{opacity:.7}90%{opacity:1}}
+.building{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;
+  background:radial-gradient(70% 60% at 60% 55%,#1a1d33,var(--void));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#room .building[hidden]{display:none}
+.building .cube{width:min(320px,60vw)}
+.building p{margin:0;color:var(--dust);font-size:14px;max-width:34ch}
+.building strong{font-family:var(--display);font-size:30px;font-weight:500;color:var(--star)}
+.panel{position:absolute;z-index:6;left:max(16px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 64px);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);width:min(360px,calc(100% - 32px));
+  display:flex;flex-direction:column;background:rgba(10,12,24,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.panel header{padding:20px 20px 14px;border-bottom:1px solid var(--line);position:relative}
+.panel .eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--door)}
+.panel h2{font-family:var(--display);font-size:34px;font-weight:600;margin:6px 0 0;line-height:1}
+.panel h2 span{font-family:var(--body);font-size:16px;font-weight:500;color:var(--dust);margin-left:8px}
+.panel .years{font-family:var(--mono);font-size:12px;color:var(--dust);margin-top:6px}
+.panel .line{font-size:13.5px;line-height:1.55;color:#c9c4b8;margin:12px 0 0}
+.chat{flex:1;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.msg{font-size:13.5px;line-height:1.5;padding:10px 12px;border-radius:12px;max-width:92%}
+.msg.sys{background:rgba(255,255,255,.04);color:var(--dust);border:1px dashed var(--line)}
+.msg.me{align-self:flex-end;background:var(--door-soft);color:var(--star)}
+.msg.them{align-self:flex-start;background:rgba(255,255,255,.07);color:#ece6d8;border:1px solid var(--line);white-space:pre-wrap}
+.msg.err{color:#e8a598;border-color:rgba(232,165,152,.35)}
+.msg.them.wait::after{content:"";display:inline-block;width:1.6em;text-align:left;animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.compose button:disabled{opacity:.5;cursor:default}
+.ask-lab{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dust)}
+.chips{display:flex;flex-direction:column;gap:8px}
+.chip{text-align:left;background:none;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:13px;cursor:pointer;line-height:1.4}
+.chip:hover{border-color:var(--door);color:var(--door)}
+.compose{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.compose input{flex:1;min-width:0;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px}
+.compose button{background:var(--door);color:#1b1206;border:0;border-radius:10px;padding:0 14px;font-weight:600;cursor:pointer}
+.panel .note{font-size:11px;color:var(--dust);padding:0 14px 12px;line-height:1.45}
+.roomnav{position:absolute;z-index:6;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 18px);display:flex;gap:8px}
+.drag-hint{position:absolute;z-index:5;right:max(16px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 66px);font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:rgba(236,230,216,.7);background:rgba(0,0,0,.35);padding:6px 10px;border-radius:999px}
+.toggle{display:none}
+
+@media (max-width:760px){
+  .bar{flex-wrap:wrap}
+  .search{flex-basis:100%;order:3}
+  .crumb{display:none}
+  #home{overflow-y:auto}
+  #home .ring{position:relative;inset:auto;display:grid;grid-template-columns:1fr 1fr;gap:22px 12px;padding:290px max(16px,env(safe-area-inset-right,0px)) 70px max(16px,env(safe-area-inset-left,0px))}
+  .question{position:absolute;top:120px;translate:-50% 0;width:calc(100% - 32px)}
+  .gate{position:relative;translate:none;left:auto!important;top:auto!important;width:100%!important}
+  .gate .lab{font-size:18px}
+  .foot{position:relative}
+  .era-back{top:calc(env(safe-area-inset-top,0px) + 110px)}
+  .era-head{top:calc(env(safe-area-inset-top,0px) + 151px)}
+  .panel{top:auto;height:52%;width:auto;right:max(16px,env(safe-area-inset-right,0px));transition:height .3s}
+  .panel.min{height:96px}
+  .toggle{display:block;position:absolute;right:12px;top:14px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:11px;cursor:pointer}
+  .roomnav{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 112px)}
+  .drag-hint{display:none}
+  .building{justify-content:flex-start;padding-top:170px}
+}
+@media (prefers-reduced-motion:reduce){
+  .gate .bob,#room .flicker,.knocking .cube{animation:none}
+  .gate,#room .bg,.cube svg,.cube img{transition:none}
+}
+</style>
+
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<div class="bar">
+  <button class="mark" id="homeBtn" aria-label="Back to the start">Knock Knock, <i>Who's There?</i></button>
+  <div class="crumb" id="crumb"></div>
+  <div class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+    <input id="q" type="search" placeholder="Search for someone to visit" autocomplete="off" aria-label="Search for a figure">
+    <div class="results" id="results" hidden></div>
+  </div>
+</div>
+
+<section class="view" id="home">
+  <div class="ring" id="ring">
+    <div class="question">
+      <h1>On whose door will you <em>knock</em> today?</h1>
+      <p>Enter and ask anything, or simply wander around.</p>
+    </div>
+  </div>
+  <div class="foot">Concept demo. Rooms are AI-generated concept images; each figure will be an AI simulation, not the real person.</div>
+</section>
+
+<section class="view" id="era" hidden>
+  <div class="stage" id="stage"><div class="world" id="world"></div></div>
+  <button class="btn ghost sm era-back" id="backToEras" type="button"><span aria-hidden="true">&#8592;</span> Back to All Eras</button>
+  <div class="era-head"><h2 id="eraName"></h2><p id="eraMeta"></p></div>
+  <div class="hint" id="eraHint">Scroll or drag to travel. Knock to visit a room.</div>
+  <div class="controls">
+    <button class="btn" id="backBtn" aria-label="Travel back">&#8592; Back</button>
+    <span class="depth" id="depth" role="status"></span>
+    <button class="btn primary" id="fwdBtn" aria-label="Travel forward">Forward &#8593;</button>
+  </div>
+</section>
+
+<section class="view" id="room" hidden>
+  <div class="scene" id="scene"><div class="bg" id="roomBg"></div><div class="flicker"></div><div class="vig"></div></div>
+  <div class="building" id="building" hidden>
+    <span class="cube" id="buildCube"></span>
+    <strong>This room is still being built</strong>
+    <p id="buildNote"></p>
+  </div>
+  <span class="drag-hint" id="dragHint">Drag to look around</span>
+  <aside class="panel" id="panel">
+    <header>
+      <div class="eyebrow" id="rEra"></div>
+      <h2 id="rName"></h2>
+      <div class="years" id="rYears"></div>
+      <p class="line" id="rLine"></p>
+      <button class="toggle" id="toggle">Hide</button>
+    </header>
+    <div class="chat" id="chat"></div>
+    <form class="compose" id="compose">
+      <input id="msg" placeholder="Ask a question" autocomplete="off" aria-label="Your question">
+      <button type="submit">Ask</button>
+    </form>
+    <div class="note" id="rNote">An AI portrayal based on the historical record. It can make mistakes.</div>
+  </aside>
+  <div class="roomnav">
+    <button class="btn" id="prevRoom">&#8592; Previous</button>
+    <button class="btn" id="nextRoom">Next &#8594;</button>
+  </div>
+</section>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let DATA=null;
+const img=id=>`rooms/${id}_exterior.webp`, interior=id=>`rooms/${id}_interior.webp`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const slug=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
+/* Sealed pale-stone cube with a door and a brass knocker */
+let uid=0;
+// Escape the closing tags so Live Server cannot mistake these strings for SVG markup.
+function sealedSVG(cls='sealed'){const g='dl'+(uid++);return `<svg class="${cls}" viewBox="0 0 400 320" aria-hidden="true">
+<defs><radialGradient id="${g}" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="#ffd08a"/><stop offset="1" stop-color="#e8ad5c" stop-opacity="0"/></radialGradient></defs>
+<path d="M200 40 340 110 200 180 60 110Z" fill="#ddd4c2"/><path d="M200 40 340 110 200 180 60 110Z" fill="none" stroke="#f3ecdf" stroke-width="2"/>
+<path d="M60 110 200 180 200 300 60 230Z" fill="#b5aa93"/><path d="M200 180 340 110 340 230 200 300Z" fill="#8b826c"/>
+<path d="M60 128 200 198M200 198 340 128" stroke="#9e937c" stroke-width="3" opacity=".55"/>
+<g stroke="#a79c85" stroke-width="1" opacity=".35"><path d="M60 170 200 240M60 205 200 275M200 240 340 170M200 275 340 205M130 175v60M270 175v60"/></g>
+<ellipse class="door-light" cx="128" cy="225" rx="70" ry="60" fill="url(#${g})" opacity="0"/>
+<path d="M104 181 152 205 152 268 104 244Z" fill="#3a2919" stroke="#21170d" stroke-width="2"/>
+<path d="M107 185 149 206 149 265 107 244Z" fill="none" stroke="#5a4129" stroke-width="1.5"/>
+<path class="door-light" d="M104 181 152 205 152 268 104 244Z" fill="#ffcf86" opacity="0" style="mix-blend-mode:screen"/>
+<circle cx="141" cy="232" r="5" fill="none" stroke="#e8ad5c" stroke-width="2.5"/><circle cx="141" cy="226" r="2" fill="#e8ad5c"/>
+\x3c/svg>`;}
+/* Open cube with nothing inside yet */
+function buildingSVG(cls='reveal'){return `<svg class="${cls}" viewBox="0 0 400 320" aria-hidden="true">
+<path d="M200 300 60 230 200 160 340 230Z" fill="#3b342c" stroke="#ddd4c2" stroke-width="2"/>
+<path d="M60 230V110L200 40V160L60 230Z" fill="#4a4238" stroke="#ddd4c2" stroke-width="2"/>
+<path d="M200 160V40L340 110V230Z" fill="#433b32" stroke="#ddd4c2" stroke-width="2"/>
+<g stroke="#e8ad5c" stroke-width="2" stroke-dasharray="6 6" opacity=".7"><path d="M120 200V120M170 175V95M120 140 170 115M120 180 170 155"/></g>
+<path d="M230 230 285 202" stroke="#8d92ad" stroke-width="2"/><rect x="236" y="196" width="22" height="14" fill="#3a2919" transform="skewY(-26)"/>
+\x3c/svg>`;}
+
+/* ---------- starfield ---------- */
+const sky=$('#sky'), ctx=sky.getContext('2d'); let W,H,DPR,stars=[];
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;sky.width=W*DPR;sky.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
+  stars=Array.from({length:Math.round(W*H/2600)},()=>({x:(Math.random()-.5)*W*2,y:(Math.random()-.5)*H*2,z:Math.random()*1+.05,t:Math.random()*6.28}));}
+function drawSky(ts){
+  if (!$('#era').hidden) { drawExploreSky(ts); requestAnimationFrame(drawSky); return; }
+  ctx.fillStyle='#06070d';ctx.fillRect(0,0,W,H);
+  const g=ctx.createRadialGradient(W*.5,H*.55,0,W*.5,H*.55,Math.max(W,H)*.7);g.addColorStop(0,'rgba(40,46,90,.35)');g.addColorStop(1,'rgba(6,7,13,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  for(const s of stars){
+    if(!reduce){s.z-=0.0006; if(s.z<=0.03){s.z=1;s.x=(Math.random()-.5)*W*2;s.y=(Math.random()-.5)*H*2;}}
+    const k=0.35/s.z, x=W/2+s.x*k, y=H/2+s.y*k; if(x<-20||x>W+20||y<-20||y>H+20) continue;
+    const tw=reduce?1:(.6+.4*Math.sin(ts/900+s.t)); const a=Math.min(1,(1-s.z)*1.3)*tw;
+    ctx.strokeStyle=ctx.fillStyle=`rgba(236,230,216,${a})`;
+    const r=Math.max(.6,1.8*(1-s.z));ctx.fillRect(x,y,r,r);
+  }
+  requestAnimationFrame(drawSky);
+}
+addEventListener('resize',()=>{resize();if(!$('#home').hidden)layoutRing();});resize();requestAnimationFrame(drawSky);
+
+/* ---------- data helpers ---------- */
+const roomsIn=e=>DATA.rooms.filter(r=>r.era===e);
+const eraOf=id=>DATA.eras.find(e=>e.id===id);
+let PLANNED=[];
+function indexPlanned(){PLANNED=[];for(const [e,list] of Object.entries(DATA.planned))for(const p of list)PLANNED.push({id:'plan-'+slug(p[0]),name:p[0],zh:p[1]||'',era:e,status:p[2]==='in-progress'?'In progress':'Coming soon'});}
+function allNames(){return DATA.rooms.map(r=>({kind:'room',...r})).concat(PLANNED.map(p=>({kind:'plan',...p})));}
+
+/* ---------- HOME ---------- */
+function buildHome(){
+  const ring=$('#ring');
+  DATA.eras.forEach((e,i)=>{
+    const open=roomsIn(e.id).length, planned=(DATA.planned[e.id]||[]).length;
+    const b=document.createElement('button');b.className='gate';
+    b.setAttribute('aria-label',`${e.name}, ${open} rooms open`);
+    b.innerHTML=`<span class="bob" style="animation-delay:${-i*1.1}s"><span class="cube">${sealedSVG()}</span></span>
+      <span class="lab">${esc(e.name)}</span><span class="sub">${esc(e.span)}<br><b>${open} open</b> · ${planned} coming</span>`;
+    b.onclick=()=>go('era-'+e.id);ring.appendChild(b);
+  });
+  layoutRing();
+}
+function layoutRing(){
+  const gates=[...document.querySelectorAll('.gate')];
+  if(innerWidth<=760){gates.forEach(g=>{g.style.left='';g.style.top='';g.style.removeProperty('--gw');});return;}
+  const top=70, bottom=40, usableH=innerHeight-top-bottom;
+  const gw=Math.round(Math.max(130,Math.min(220,innerWidth*.14,usableH*.25)));
+  gates.forEach(g=>g.style.setProperty('--gw',gw+'px'));
+  const gh=gates[0].offsetHeight||gw*1.25;
+  const cx=innerWidth/2, cy=top+usableH/2;
+  const ry=Math.max(gh*.55,usableH/2-gh/2);
+  const q=document.querySelector('.question').getBoundingClientRect();
+  const rxMid=Math.min(innerWidth/2-gw/2-24, Math.max(q.width/2+gw/2+40, innerWidth*.36));
+  const rxCorner=Math.max(gw*.6, Math.min(rxMid*.78, rxMid-gw*1.05));
+  // left column: top, middle, bottom; right column the same. Top/bottom centre stays clear for the question.
+  const spots=[[-rxCorner,-ry],[rxCorner,-ry],[rxMid,0],[rxCorner,ry],[-rxCorner,ry],[-rxMid,0]];
+  gates.forEach((g,i)=>{const [dx,dy]=spots[i%6];g.style.left=(cx+dx)+'px';g.style.top=(cy+dy)+'px';});
+}
+
+/* ---------- ERA fly-through ---------- */
+const stage = $('#stage'), world = $('#world'), roomCounter = $('#depth');
+const horizon = 5100, nearPlane = 105;
+let roomSpacing = 610;
+let nodes = [];
+const warpParticles = [];
+const maxWarpParticles = 240;
+const ambientLayers = [90, 65, 35].map((count, layer) => ({
+  depth: [3.6, 1.8, 1][layer],
+  color: ['#a9a8e5', '#c0bbea', '#e3ddf8'][layer],
+  stars: Array.from({length: count}, () => ({
+    x: Math.random(), y: Math.random(),
+    size: .65 + Math.random() * .85,
+    brightness: .32 + Math.random() * .34,
+    phase: Math.random() * 2 * Math.PI
+  }))
+}));
+let camera = 0, destination = 0, maxCamera = 0, previousFrame = 0, rafEra = null;
+let easedDestination = 0, cameraSpeed = 0, lastWarpBurst = 0;
+let held = 0, heldSince = 0, drag = null;
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function fraction(value) {
+  return value - Math.floor(value);
+}
+
+// The camera and the room stream share a diagonal flight path through world space.
+function flightPath(depth) {
+  return {
+    x: 290 * Math.sin(depth / 2650),
+    y: 185 * Math.sin(depth / 2650 + .48)
+  };
+}
+
+function drawExploreSky(time) {
+  const path = flightPath(camera);
+  ctx.fillStyle = '#080815';
+  ctx.fillRect(0, 0, W, H);
+  for (const [x, y, radius, color] of [
+    [.26, .39, .65, 'rgba(66, 48, 119, .32)'],
+    [.75, .67, .55, 'rgba(41, 54, 117, .26)']
+  ]) {
+    const gx = W * x - path.x * .11, gy = H * y - path.y * .09;
+    const glow = ctx.createRadialGradient(gx, gy, 0, gx, gy, Math.max(W, H) * radius);
+    glow.addColorStop(0, color);
+    glow.addColorStop(1, 'rgba(8,8,21,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+  }
+  drawAmbientStars(time, path);
+  drawWarpParticles(time);
+  ctx.globalAlpha = 1;
+}
+
+function drawAmbientStars(time, path) {
+  const seconds = reduce ? 0 : time / 1000;
+  for (const {depth, color, stars: layerStars} of ambientLayers) {
+    ctx.fillStyle = color;
+    for (const star of layerStars) {
+      const x = fraction(star.x + (seconds * 2.2 - path.x * .3) / (W * depth)) * W;
+      const y = fraction(star.y + (seconds * 1.05 - path.y * .3) / (H * depth)) * H;
+      const size = star.size * (.78 + .26 / depth);
+      ctx.globalAlpha = star.brightness * (.88 + .12 * Math.sin(seconds * .8 + star.phase));
+      ctx.fillRect(x, y, size, size);
+    }
+  }
+}
+
+function emitWarpBurst(direction, strength, count = 28) {
+  if (reduce) return;
+  const born = performance.now();
+  lastWarpBurst = born;
+  const rotation = Math.random() * 2 * Math.PI;
+  for (let i = 0; i < count; i++) {
+    const angle = rotation + i * 2.39996;
+    const radius = .08 + (i % 7 + Math.random()) * .13;
+    warpParticles.push({
+      born, direction, strength,
+      lifetime: 340 + Math.random() * 210,
+      x: Math.cos(angle) * radius,
+      y: Math.sin(angle) * radius,
+      depth: .87 + Math.random() * .43
+    });
+  }
+  if (warpParticles.length > maxWarpParticles) {
+    warpParticles.splice(0, warpParticles.length - maxWarpParticles);
+  }
+}
+
+function drawWarpParticles(time) {
+  const speed = clamp(Math.abs(cameraSpeed) / 4, 0, 1);
+  if (speed > .12 && time - lastWarpBurst > 64) {
+    emitWarpBurst(Math.sign(cameraSpeed), speed, 12);
+  }
+  // Cast rays from a common vanishing point. Equal depth changes expand
+  // into progressively faster and longer streaks under perspective.
+  const centerX = W * .5, centerY = H * .48;
+  ctx.strokeStyle = '#fff';
+  for (let i = warpParticles.length - 1; i >= 0; i--) {
+    const particle = warpParticles[i];
+    const age = Math.max(0, (time - particle.born) / particle.lifetime);
+    if (age >= 1) {
+      warpParticles.splice(i, 1);
+      continue;
+    }
+
+    const depth = particle.depth - particle.direction * age * .66;
+    const trail = .052 + particle.strength * .058 + speed * .082;
+    const tailDepth = depth + particle.direction * trail;
+    const x = particle.x * centerX, y = particle.y * centerY;
+    ctx.globalAlpha = (1 - age) ** 1.45 * (.42 + particle.strength * .17 + speed * .19);
+    ctx.lineWidth = clamp(.72 / depth, .55, 1.45);
+    ctx.beginPath();
+    ctx.moveTo(centerX + x / tailDepth, centerY + y / tailDepth);
+    ctx.lineTo(centerX + x / depth, centerY + y / depth);
+    ctx.stroke();
+  }
+}
+
+function createExploreNode(room, index, sameSideOffset) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'node';
+  const reveal = room.status ? buildingSVG() : `<img class="reveal" src="${img(room.id)}" alt="" draggable="false">`;
+  el.innerHTML = `<span class="cube">${sealedSVG()}${reveal}</span>
+    <span class="lab" id="stop-label-${index}">${esc(room.name)}${room.zh ? `<span class="zh">${esc(room.zh)}</span>` : ''}</span>
+    <span class="action btn sm ghost" id="stop-action-${index}">Knock</span>`;
+  el.setAttribute('aria-labelledby', `stop-action-${index} stop-label-${index}`);
+  const cover = typeof room.cover === 'string' ? room.cover.trim() : '';
+  if (cover) {
+    const image = new Image();
+    image.className = 'cover';
+    image.alt = '';
+    image.draggable = false;
+    image.addEventListener('load', () => el.classList.add('cover-loaded'), {once: true});
+    image.addEventListener('error', () => image.remove(), {once: true});
+    el.querySelector('.cube').insertBefore(image, el.querySelector('.cube .reveal'));
+    image.src = cover;
+  }
+  const action = el.querySelector('.action');
+  el.onclick = () => {
+    if (el.classList.contains('ready')) {
+      go('room-' + room.id);
+      return;
+    }
+    if (el.classList.contains('knocking')) return;
+    el.classList.add('knocking');
+    setTimeout(() => {
+      el.classList.remove('knocking');
+      el.classList.add('ready');
+      action.textContent = 'Enter';
+      action.classList.replace('ghost', 'primary');
+    }, reduce ? 0 : 950);
+  };
+
+  const depth = 690 + index * roomSpacing + (index % 2 ? -sameSideOffset : 0) + Math.sin(index * 2.4) * 95;
+  const phase = index * 2.39996;
+  const side = index % 4 === 0 || index % 4 === 3 ? -1 : 1;
+  return {el, depth, phase, side};
+}
+
+function buildEra(eid) {
+  const era = eraOf(eid);
+  const real = roomsIn(eid), planned = PLANNED.filter(room => room.era === eid);
+  $('#eraName').textContent = era.name;
+  $('#eraMeta').innerHTML = `${esc(era.span)} · <b>${real.length} open</b> · ${planned.length} planned`;
+
+  // Original order: one completed room, then up to two named planned rooms.
+  const sequence = [];
+  let realIndex = 0, plannedIndex = 0;
+  while (realIndex < real.length || plannedIndex < planned.length) {
+    if (realIndex < real.length) sequence.push(real[realIndex++]);
+    sequence.push(...planned.slice(plannedIndex, plannedIndex + 2));
+    plannedIndex += 2;
+  }
+  // Leave extra depth between the existing same-side pairs on narrow screens.
+  const narrow = clamp((760 - W) / 440, 0, 1);
+  const compact = clamp((390 - W) / 70, 0, 1);
+  roomSpacing = Math.round(610 + 150 * narrow + 45 * compact);
+  const sameSideOffset = Math.round(90 + 155 * narrow + 55 * compact);
+  nodes = sequence.map((room, index) => createExploreNode(room, index, sameSideOffset));
+  world.replaceChildren(...nodes.map(node => node.el));
+  maxCamera = Math.max(0, (nodes.length - 1) * roomSpacing);
+  warpParticles.length = 0;
+  lastWarpBurst = 0;
+  camera = destination = easedDestination = cameraSpeed = previousFrame = 0;
+  rafEra = requestAnimationFrame(stepEra);
+}
+
+function stepEra(time) {
+  const elapsed = previousFrame ? clamp(time - previousFrame, 1, 50) : 16;
+  previousFrame = time;
+  if (held && time - heldSince >= 200) travel(held * elapsed * 1.85);
+  const previousCamera = camera;
+  // Ease the target first so the camera ramps up before easing to a stop.
+  easedDestination += (destination - easedDestination) * (1 - Math.exp(-elapsed / 65));
+  camera += (easedDestination - camera) * (1 - Math.exp(-elapsed / 175));
+  if (reduce || (Math.abs(destination - camera) < .05 && Math.abs(destination - easedDestination) < .05)) {
+    camera = easedDestination = destination;
+  }
+  cameraSpeed = (camera - previousCamera) / elapsed;
+
+  const roomNumber = nodes.length ? 1 + Math.round(camera / roomSpacing) : 0;
+  const counterText = `Room ${roomNumber} of ${nodes.length}`;
+  if (roomCounter.textContent !== counterText) roomCounter.textContent = counterText;
+
+  const origin = flightPath(camera);
+  const ahead = flightPath(camera + 650);
+  const focal = W <= 760 ? 570 : 760;
+  const spread = Math.min(W * .27, 365);
+  for (const [index, {el, depth, phase, side}] of nodes.entries()) {
+    const distance = depth - camera;
+    const visible = distance > nearPlane && distance < horizon;
+    el.hidden = !visible;
+    if (!visible) {
+      if (el === document.activeElement) focusTravel();
+      continue;
+    }
+    const track = flightPath(depth);
+    const bob = reduce ? 0 : Math.sin(time / 1700 + phase) * 13;
+    const sway = reduce ? 0 : Math.sin(time / 2400 + phase) * 9;
+    const x = track.x - origin.x - (ahead.x - origin.x) * distance / 650
+      + side * spread * (.90 + .14 * Math.sin(phase)) + sway;
+    const y = track.y - origin.y - (ahead.y - origin.y) * distance / 650
+      + Math.sin(phase + .7) * Math.min(H * .18, 156) + bob;
+    const scale = focal / distance;
+    const opacity = clamp(Math.min((distance - nearPlane) / 250, (horizon - distance) / 1700), 0, 1);
+    const screenX = W / 2 + x * scale, screenY = H / 2 + y * scale;
+    const interactive = opacity > .42 && scale > .38 && screenX > 0 && screenX < W && screenY > 0 && screenY < H;
+    if (!interactive && el === document.activeElement) focusTravel();
+    el.tabIndex = interactive ? 0 : -1;
+    el.classList.toggle('live', interactive);
+    el.style.opacity = opacity;
+    el.style.zIndex = nodes.length - index;
+    el.style.transform = `translate(${screenX}px,${screenY}px) translate(-50%,-50%) scale(${scale})`;
+  }
+  rafEra = requestAnimationFrame(stepEra);
+}
+
+function focusTravel() {
+  $('#fwdBtn').focus({preventScroll: true});
+}
+
+function travel(delta) {
+  destination = clamp(destination + delta, 0, maxCamera);
+}
+
+stage.addEventListener('wheel', event => {
+  if (event.ctrlKey) return;
+  event.preventDefault();
+  const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? H : 1;
+  const delta = -clamp(event.deltaY * unit, -600, 600);
+  if (!delta) return;
+  travel(delta * 1.6);
+  emitWarpBurst(Math.sign(delta), Math.min(1, Math.abs(delta) / 350));
+}, {passive: false});
+
+stage.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
+  drag = {id: event.pointerId, y: event.clientY};
+  stage.setPointerCapture(event.pointerId);
+  stage.classList.add('dragging');
+});
+stage.addEventListener('pointermove', event => {
+  if (drag?.id !== event.pointerId) return;
+  travel((drag.y - event.clientY) * 3);
+  drag.y = event.clientY;
+});
+stage.addEventListener('lostpointercapture', () => {
+  drag = null;
+  stage.classList.remove('dragging');
+});
+
+for (const [id, direction] of [['#fwdBtn', 1], ['#backBtn', -1]]) {
+  const button = $(id);
+  let pressedAt = 0;
+  button.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    pressedAt = performance.now();
+    heldSince = pressedAt;
+    held = direction;
+    button.setPointerCapture(event.pointerId);
+  });
+  button.addEventListener('lostpointercapture', () => { held = 0; });
+  button.addEventListener('click', event => {
+    if (event.detail === 0 || performance.now() - pressedAt < 200) travel(direction * roomSpacing);
+  });
+}
+addEventListener('keydown', event => {
+  if ($('#era').hidden || event.target.closest('input') || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (['ArrowUp', 'ArrowRight', 'PageDown'].includes(event.key)) {
+    event.preventDefault();
+    travel(roomSpacing);
+  } else if (['ArrowDown', 'ArrowLeft', 'PageUp'].includes(event.key)) {
+    event.preventDefault();
+    travel(-roomSpacing);
+  }
+});
+
+/* ---------- ROOM ---------- */
+let current=null;
+function fillPanel(r,e,isPlan){
+  $('#rEra').textContent=e.name; $('#rName').innerHTML=`${esc(r.name)}<span>${esc(r.zh||'')}</span>`;
+  $('#rYears').textContent=isPlan?r.status:r.years;
+  $('#rLine').textContent=isPlan?'This room has not been designed yet.':r.line;
+  $('#rLine').hidden=false;
+  $('#panel').classList.remove('min'); $('#toggle').textContent='Hide';
+}
+function buildRoom(id){
+  const real=DATA.rooms.find(x=>x.id===id), plan=PLANNED.find(p=>p.id===id);
+  const r=real||plan; if(!r){go('home');return;} current=r; const e=eraOf(r.era);
+  $('#scene').hidden=!real; $('#dragHint').hidden=!real; $('#building').hidden=!!real;
+  fillPanel(r,e,!real); convo={room:id,msgs:[]};
+  if(real){
+    const bg=$('#roomBg'); bg.style.backgroundImage=`url(${interior(id)})`; bg.style.transform='';
+    // Animated rooms: a video over the still (the still shows until the video can play).
+    // "loop": false plays once as an entrance shot and holds on the last frame.
+    const anim=typeof r.animated==='string'?r.animated.trim():'';
+    bg.innerHTML=(anim&&!reduce)?`<video autoplay muted ${r.loop===false?'':'loop'} playsinline preload="auto" aria-hidden="true"><source src="${esc(anim.replace(/\.mp4$/,'.webm'))}" type="video/webm"><source src="${esc(anim)}" type="video/mp4"></video>`:'';
+    const v=bg.querySelector('video'); if(v){v.addEventListener('playing',()=>v.classList.add('on'),{once:true}); v.play?.().catch(()=>{});}
+    $('#chat').innerHTML=`<div class="msg sys">You have stepped inside. ${esc(r.name.replace(/^The /,'the '))} has not noticed you yet.</div>
+      <div class="ask-lab">Things you might ask</div><div class="chips">${r.ask.map(a=>`<button class="chip" type="button">${esc(a)}</button>`).join('')}</div>`;
+    $('#chat').querySelectorAll('.chip').forEach(c=>c.onclick=()=>askFigure(c.textContent));
+    $('#rNote').textContent='An AI portrayal based on the historical record. It can make mistakes.';
+  } else {
+    $('#buildCube').innerHTML=buildingSVG('');
+    $('#buildNote').textContent=`${r.name}'s room is ${r.status==='In progress'?'being designed right now':'planned'}. Come back soon, or knock on another door in ${e.name}.`;
+    $('#chat').innerHTML=`<div class="msg sys">No one is home yet. When this room opens, ${esc(r.name)} will speak from their own writings and record.</div>`;
+    $('#rNote').textContent='Placeholder room.';
+  }
+  const list=roomsIn(r.era).concat(PLANNED.filter(p=>p.era===r.era)), i=list.indexOf(r);
+  $('#prevRoom').onclick=()=>go('room-'+list[(i-1+list.length)%list.length].id);
+  $('#nextRoom').onclick=()=>go('room-'+list[(i+1)%list.length].id);
+}
+// ---- Live conversation (talks to /api/chat, which calls Kimi on the server) ----
+var convo={room:null,msgs:[]}, talking=false;
+async function askFigure(text){
+  const v=(text||'').trim(); if(!v||talking||!current) return;
+  const real=DATA.rooms.some(x=>x.id===current.id);
+  const c=$('#chat'); const scroll=()=>{c.scrollTop=c.scrollHeight;};
+  c.insertAdjacentHTML('beforeend',`<div class="msg me">${esc(v)}</div>`); $('#msg').value=''; scroll();
+  if(!real){c.insertAdjacentHTML('beforeend',`<div class="msg sys">No one is home yet.</div>`);scroll();return;}
+  if(convo.room!==current.id) convo={room:current.id,msgs:[]};
+  convo.msgs.push({role:'user',content:v});
+  const out=document.createElement('div'); out.className='msg them wait'; c.appendChild(out); scroll();
+  talking=true; $('#compose button').disabled=true;
+  let reply='', thinking='', failed='';
+  try{
+    const res=await fetch('api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room:current.id,messages:convo.msgs})});
+    const type=res.headers.get('content-type')||'';
+    if(!res.ok||!type.includes('ndjson')){
+      let msg='';
+      if(type.includes('json')){try{msg=(await res.json()).error||'';}catch{}}
+      failed=msg||'The conversation only works on the deployed version of the site.';
+    } else {
+      const rd=res.body.getReader(), dec=new TextDecoder(); let buf='';
+      while(true){const {done,value}=await rd.read(); if(done)break; buf+=dec.decode(value,{stream:true});
+        let i; while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i); buf=buf.slice(i+1); if(!line.trim())continue;
+          let o; try{o=JSON.parse(line);}catch{continue;}
+          if(o.r) thinking+=o.r;
+          if(o.c){reply+=o.c; out.classList.remove('wait'); out.textContent=reply; scroll();}
+          if(o.e) failed=o.e;}}
+    }
+  }catch(err){ failed='The conversation only works on the deployed version of the site.'; }
+  if(reply){ const m={role:'assistant',content:reply}; if(thinking) m.reasoning_content=thinking; convo.msgs.push(m); }
+  else { convo.msgs.pop(); out.remove(); }
+  if(failed){ c.insertAdjacentHTML('beforeend',`<div class="msg sys err">${esc(failed)}</div>`); }
+  talking=false; $('#compose button').disabled=false; scroll();
+}
+$('#compose').addEventListener('submit',e=>{e.preventDefault();askFigure($('#msg').value);});
+$('#toggle').onclick=()=>{const p=$('#panel');p.classList.toggle('min');$('#toggle').textContent=p.classList.contains('min')?'Show':'Hide';};
+(()=>{const sc=$('#scene'),bg=$('#roomBg');let px=0,py=0,start=null;
+  const apply=()=>{bg.style.transform=`translate(${px*5}%,${py*4}%)`;};
+  sc.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!start){px=-(e.clientX/innerWidth-.5);py=-(e.clientY/innerHeight-.5);apply();}
+    else if(start){px=Math.max(-.5,Math.min(.5,start.px+(e.clientX-start.x)/innerWidth));py=Math.max(-.5,Math.min(.5,start.py+(e.clientY-start.y)/innerHeight));apply();}});
+  sc.addEventListener('pointerdown',e=>{start={x:e.clientX,y:e.clientY,px,py};sc.classList.add('drag');sc.setPointerCapture(e.pointerId);});
+  sc.addEventListener('pointerup',()=>{start=null;sc.classList.remove('drag');});
+})();
+
+/* ---------- search ---------- */
+const q=$('#q'), res=$('#results');
+q.addEventListener('input',()=>{
+  const t=q.value.trim().toLowerCase(); if(!t){res.hidden=true;return;}
+  const hits=allNames().filter(n=>n.name.toLowerCase().includes(t)||(n.zh&&n.zh.includes(q.value.trim()))).slice(0,12);
+  res.innerHTML=hits.length?hits.map((h,i)=>`<button data-i="${i}"><span class="nm">${esc(h.name)} <span style="color:var(--dust);font-weight:500">${esc(h.zh||'')}</span></span><span class="meta">${esc(eraOf(h.era).name)}</span></button>`).join(''):`<div class="none">No one by that name yet. Try another figure.</div>`;
+  res.hidden=false;
+  res.querySelectorAll('button').forEach(b=>b.onclick=()=>{const h=hits[+b.dataset.i];res.hidden=true;q.value='';go('room-'+h.id);});
+});
+q.addEventListener('keydown',e=>{if(e.key==='Escape'){res.hidden=true;q.blur();}if(e.key==='Enter'){const f=res.querySelector('button');if(f)f.click();}});
+addEventListener('pointerdown',e=>{if(!e.target.closest('.search'))res.hidden=true;});
+
+/* ---------- routing ---------- */
+function crumb(parts){$('#crumb').innerHTML=parts.map(p=>p.go?`<button data-go="${p.go}">${esc(p.t)}</button>`:esc(p.t)).join(' / ');$('#crumb').querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.go));}
+function go(h){if(location.hash!=='#'+h)location.hash=h;else route();}
+function route(){
+  const h=location.hash.slice(1)||'home';
+  cancelAnimationFrame(rafEra);
+  held = 0;
+  ['home','era','room'].forEach(v=>$('#'+v).hidden=true);
+  const rid=h.startsWith('room-')?h.slice(5):null;
+  if(h.startsWith('era-')&&eraOf(h.slice(4))){ $('#era').hidden=false; buildEra(h.slice(4)); crumb([{t:'All eras',go:'home'},{t:eraOf(h.slice(4)).name}]); }
+  else if(rid&&(DATA.rooms.some(r=>r.id===rid)||PLANNED.some(p=>p.id===rid))){ $('#room').hidden=false; buildRoom(rid); const e=eraOf(current.era); crumb([{t:'All eras',go:'home'},{t:e.name,go:'era-'+e.id},{t:current.name}]); }
+  else { $('#home').hidden=false; layoutRing(); crumb([]); }
+}
+$('#homeBtn').onclick=()=>go('home');
+$('#backToEras').onclick=()=>go('home');
+addEventListener('hashchange',route);
+
+fetch('rooms.json').then(r=>r.json()).then(d=>{DATA=d;indexPlanned();buildHome();route();})
+.catch(()=>{$('#ring').insertAdjacentHTML('beforeend','<p style="position:absolute;bottom:80px;width:100%;text-align:center;color:var(--dust)">The rooms could not load. Open this page from its web link, not from the zip file.</p>');});
+})();
+</script>
+</body>
