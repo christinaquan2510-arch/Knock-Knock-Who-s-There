@@ -88,16 +88,30 @@ export default async function handler(req) {
   };
   if (/^kimi-k3/.test(MODEL)) payload.reasoning_effort = process.env.KIMI_REASONING_EFFORT || 'low';
 
-  let upstream;
-  try {
-    upstream = await fetch(BASE + '/chat/completions', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
-      body: JSON.stringify(payload),
-    });
-  } catch {
-    return json(502, { error: 'Could not reach Kimi. Please try again.' });
+  // Call Kimi, retrying once if the connection itself fails (a brief outage or
+  // network blip). The reason is written to the server log, never to the page.
+  let upstream, lastErr;
+  for (let attempt = 1; attempt <= 2 && !upstream; attempt++) {
+    try {
+      // Vercel cuts a function off if it hasn't started replying within ~25s,
+      // so give each attempt 11s to get Kimi's first response.
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 11000);
+      try {
+        upstream = await fetch(BASE + '/chat/completions', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+          body: JSON.stringify(payload),
+          signal: ctl.signal,
+        });
+      } finally { clearTimeout(timer); }
+    } catch (err) {
+      lastErr = err;
+      console.error('Kimi connection failed (attempt ' + attempt + '):', BASE, err && err.name === 'AbortError' ? 'no response within 11s' : (err && (err.cause || err.message || err)));
+      if (attempt === 1) await new Promise(r => setTimeout(r, 500));
+    }
   }
+  if (!upstream) return json(504, { error: 'Kimi is taking too long to answer right now. Please try again in a moment.' });
   if (!upstream.ok || !upstream.body) {
     const detail = await upstream.text().catch(() => '');
     console.error('Kimi error', upstream.status, detail.slice(0, 500));
