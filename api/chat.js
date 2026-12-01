@@ -6,7 +6,7 @@ import { SHARED_RULES, PERSONAS, NAMES, groupRules } from './_personas.js';
 export const config = { runtime: 'edge' };
 
 const BASE = (process.env.KIMI_BASE_URL || 'https://api.moonshot.cn/v1').replace(/\/$/, '');
-const MODEL = process.env.KIMI_MODEL || 'kimi-k3.1-pro-highspeed';
+const DEFAULT_MODELS = 'kimi-k3.1-pro-highspeed,kimi-k3,kimi-k2.6';
 const MAX_TURNS = 16;      // messages of history kept per request
 const MAX_CHARS = 800;     // longest visitor message accepted
 const MAX_REASONING = 4000;
@@ -80,45 +80,56 @@ export default async function handler(req) {
   }
   if (!history.length || history[history.length - 1].role !== 'user') return json(400, { error: 'Say something first.' });
 
-  const payload = {
-    model: MODEL,
-    messages: [{ role: 'system', content: system }, ...history],
-    stream: true,
-    max_tokens: 1200,
-  };
-  if (/^kimi-k3/.test(MODEL)) payload.reasoning_effort = process.env.KIMI_REASONING_EFFORT || 'low';
+  // Models to try, in order. If one is overloaded, silent or unavailable, the
+  // next is tried. Set KIMI_MODELS in Vercel (comma-separated) to change them.
+  const models = (process.env.KIMI_MODELS || process.env.KIMI_MODEL || DEFAULT_MODELS)
+    .split(',').map(m => m.trim()).filter(Boolean);
+  const perTry = Math.max(5000, Math.floor(21000 / models.length)); // stay inside Vercel's ~25s limit
 
-  // Call Kimi, retrying once if the connection itself fails (a brief outage or
-  // network blip). The reason is written to the server log, never to the page.
-  let upstream, lastErr;
-  for (let attempt = 1; attempt <= 2 && !upstream; attempt++) {
+  let upstream, last = { status: 0, detail: '' };
+  for (const model of models) {
+    const k3 = /^kimi-k3/.test(model);
+    const payload = {
+      model,
+      // Hidden reasoning from a K3 turn is only passed back to K3 models.
+      messages: [{ role: 'system', content: system }, ...history.map(m => k3 || !m.reasoning_content ? m : { role: m.role, content: m.content })],
+      stream: true,
+      max_tokens: 1200,
+    };
+    if (k3) payload.reasoning_effort = process.env.KIMI_REASONING_EFFORT || 'low';
+    if (model === 'kimi-k2.6') payload.thinking = { type: 'disabled' };
+
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), perTry);
+    let res;
     try {
-      // Vercel cuts a function off if it hasn't started replying within ~25s,
-      // so give each attempt 11s to get Kimi's first response.
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 11000);
-      try {
-        upstream = await fetch(BASE + '/chat/completions', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
-          body: JSON.stringify(payload),
-          signal: ctl.signal,
-        });
-      } finally { clearTimeout(timer); }
+      res = await fetch(BASE + '/chat/completions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+        body: JSON.stringify(payload),
+        signal: ctl.signal,
+      });
     } catch (err) {
-      lastErr = err;
-      console.error('Kimi connection failed (attempt ' + attempt + '):', BASE, err && err.name === 'AbortError' ? 'no response within 11s' : (err && (err.cause || err.message || err)));
-      if (attempt === 1) await new Promise(r => setTimeout(r, 500));
-    }
+      console.error('Kimi', model, 'failed:', err && err.name === 'AbortError' ? `no response within ${perTry / 1000}s` : (err && (err.cause || err.message || err)));
+      last = { status: 504, detail: '' };
+      continue;
+    } finally { clearTimeout(timer); }
+    if (res.ok && res.body) { upstream = res; break; }
+    const detail = await res.text().catch(() => '');
+    console.error('Kimi', model, 'error', res.status, detail.slice(0, 300));
+    last = { status: res.status, detail };
+    if (res.status === 401 || res.status === 403) break;              // bad key or no balance: another model won't help
+    if (res.status === 429 && /quota|balance|insufficient|余额/i.test(detail)) break;
   }
-  if (!upstream) return json(504, { error: 'Kimi is taking too long to answer right now. Please try again in a moment.' });
-  if (!upstream.ok || !upstream.body) {
-    const detail = await upstream.text().catch(() => '');
-    console.error('Kimi error', upstream.status, detail.slice(0, 500));
-    const msg = upstream.status === 401 ? 'The Kimi API key was rejected.'
-      : upstream.status === 429 ? 'Too many visitors right now (or the Kimi balance has run out). Please try again shortly.'
+
+  if (!upstream) {
+    const st = last.status;
+    const msg = st === 401 ? 'The Kimi API key was rejected.'
+      : (st === 403 || /quota|balance|insufficient|余额/i.test(last.detail)) ? 'The Kimi account balance has run out. Please top it up.'
+      : st === 429 ? 'Kimi is very busy right now. Please try again in a moment.'
+      : st === 504 ? 'Kimi is taking too long to answer right now. Please try again in a moment.'
       : 'Kimi could not answer this time. Please try again.';
-    return json(502, { error: msg });
+    return json(st === 504 ? 504 : 502, { error: msg });
   }
 
   // Turn Kimi's event stream into simple lines for the page:
