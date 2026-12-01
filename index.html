@@ -762,7 +762,7 @@ async function speak(id,mode){
     const type=res.headers.get('content-type')||'';
     if(!res.ok||!type.includes('ndjson')){
       let msg=''; if(type.includes('json')){try{msg=(await res.json()).error||'';}catch{}}
-      failed=msg||'The conversation only works on the deployed version of the site.';
+      failed=msg||(res.status===404?'The conversation only works on the deployed version of the site.':(res.status===504?'Kimi took too long to answer. Please try again.':`Something went wrong on the server (error ${res.status}). Please try again.`));
     } else {
       const rd=res.body.getReader(), dec=new TextDecoder(); let buf='';
       while(true){const {done,value}=await rd.read(); if(done)break; buf+=dec.decode(value,{stream:true});
